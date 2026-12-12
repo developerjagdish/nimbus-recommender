@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nimbus · Ranking lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:990px;padding:5vw 4vw;background:#101421;color:#eef2ff;font:16px/1.5 system-ui}
+h1{font-size:clamp(32px,5vw,55px);letter-spacing:-.05em;margin:.35em 0}p{color:#b8c4df}small{font-size:13px;font-weight:650;letter-spacing:.08em;color:#83ecd7}main{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+article{display:flex;align-items:center;gap:12px;border-top:1px solid #344055;padding:13px 0}b{flex:1}button,select{border:1px solid #495779;padding:9px 11px;background:#242f49;color:#fff;border-radius:7px;font:inherit;font-size:14px;cursor:pointer}
+button[aria-pressed=true]{background:#8df2d3;color:#16293d}progress{accent-color:#7eecd7;width:100%;height:9px}header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+@media(max-width:720px){main{grid-template-columns:1fr}article{gap:6px}}
+</style>
+<header><small>NIMBUS &nbsp; / &nbsp; RECOMMENDATIONS</small><button id="clear">Reset history</button></header>
+<h1>What would you pick next?</h1><p>Mark products as viewed or saved. Watch how the unseen catalog changes as the recommendation engine learns your preferences.</p>
+<main><section><h2>Activity</h2><div id="choices"></div></section><section aria-live="polite"><h2>Recommendations</h2><p id="reason"></p><div id="results"></div></section></main>
+<footer><p>Example catalog · All activity stays in this tab</p></footer>
+<script type="module">
+import {catalog,recommend} from './ranking.mjs';
+const $=id=>document.getElementById(id), events=new Map();
+function render(){
+  const list=recommend([...events.values()]);
+  $('reason').textContent=!list.length?'You have seen everything. Reset to start over.':list[0].fallback?'No history yet. Sorted by review count.':'Ranked by cosine similarity. A save has three times the weight of a view.';
+  $('results').innerHTML=list.map((p,i)=>'<article><small>0'+(i+1)+'</small><b>'+p.title+'<progress max="1" value="'+(p.fallback?p.reviews/211:p.score)+'"></progress></b>'+(p.fallback?p.reviews+' reviews':p.score.toFixed(3))+'</article>').join('');
+  for(const button of document.querySelectorAll('[data-id]')){
+    const event=events.get(button.dataset.id);
+    button.setAttribute('aria-pressed',String(!!event && event.saved===(button.textContent==='Save')));
+  }
+}
+for(const item of catalog){
+ const row=document.createElement('article'), title=document.createElement('b');title.textContent=item.title;row.append(title);
+ for(const label of ['View','Save']){
+  const button=document.createElement('button');button.textContent=label;button.dataset.id=item.id;
+  button.setAttribute('aria-label',label+' '+item.title);
+  button.onclick=()=>{const saved=label==='Save';if(events.get(item.id)?.saved===saved)events.delete(item.id);else events.set(item.id,{id:item.id,saved});render()};row.append(button);
+ }
+ $('choices').append(row);
+}
+$('clear').onclick=()=>{events.clear();render()};render();
+</script></html>
